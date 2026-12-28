@@ -1,0 +1,16 @@
+{
+  "name": "Daily Scripture Declarations",
+  "short_name": "Declarations",
+  "description": "Silent rotating daily scripture declarations that pin to your screen.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#1f4d3a",
+  "icons": [
+    {
+      "src": "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f4d6.png",
+      "sizes": "72x72",
+      "type": "image/png"
+    }
+  ]
+}

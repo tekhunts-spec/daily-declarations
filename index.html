@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="parchment">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Scripture Declarations</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1f3a2e" />
+  <style>
+    :root {
+      --bg: #f6f3ec;
+      --card: #ffffff;
+      --text: #1c2420;
+      --muted: #5c6b63;
+      --accent: #1f4d3a;
+      --accent-soft: #e6efe9;
+      --border: #ddd6c7;
+      --shadow: 0 10px 30px rgba(20, 35, 28, 0.08);
+    }
+    [data-theme="light"] {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #182026;
+      --muted: #5c6773;
+      --accent: #1d4ed8;
+      --accent-soft: #e8f0fe;
+      --border: #dde2e7;
+    }
+    [data-theme="dark"] {
+      --bg: #111614;
+      --card: #19211d;
+      --text: #eef3f0;
+      --muted: #98aba2;
+      --accent: #52b788;
+      --accent-soft: #1f3329;
+      --border: #2a3630;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s, color 0.25s;
+    }
+    header {
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+      color: var(--accent);
+    }
+    .controls-top {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    .btn {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid transparent;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      max-width: 680px;
+      width: 100%;
+      padding: 36px 32px 28px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-track {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 4px;
+      background: var(--accent-soft);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 1s linear;
+    }
+    .meta {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .declaration-text {
+      font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+      line-height: 1.55;
+      font-weight: 500;
+      margin-bottom: 22px;
+      color: var(--text);
+    }
+    .reference {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+      margin-bottom: 28px;
+    }
+    .card-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .timer-note {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+    .link-btn:hover { color: var(--accent); }
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .modal h2 {
+      font-size: 1.2rem;
+      margin-bottom: 8px;
+    }
+    .modal p.sub {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+    .field { margin-bottom: 14px; text-align: left; }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    .field textarea { min-height: 82px; resize: vertical; }
+    .gender-choice {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .gender-btn {
+      padding: 14px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gender-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .admin-list {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      max-height: 220px;
+      overflow-y: auto;
+      text-align: left;
+    }
+    .admin-item {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 0.84rem;
+    }
+    .status-msg {
+      font-size: 0.84rem;
+      margin-top: 10px;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Daily Scripture Declarations</div>
+    <div class="controls-top">
+      <select id="bookFilter" class="btn btn-ghost" aria-label="Filter by book">
+        <option value="ALL">All Books</option>
+      </select>
+      <button id="pinBtn" class="btn btn-primary" title="Float silently on top of other windows">Pin to Screen</button>
+      <button id="settingsBtn" class="btn btn-ghost">Settings</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-live="polite">
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="meta">
+        <span id="bookPill" class="pill">Loading…</span>
+        <span id="counterPill" class="pill">0 / 0</span>
+      </div>
+      <div id="declText" class="declaration-text">Connecting to declarations library…</div>
+      <div id="declRef" class="reference"></div>
+      <div class="card-actions">
+        <button id="prevBtn" class="btn btn-ghost">Previous</button>
+        <button id="pauseBtn" class="btn">Pause</button>
+        <button id="nextBtn" class="btn btn-ghost">Next</button>
+        <button id="shuffleBtn" class="btn btn-ghost">Shuffle</button>
+      </div>
+      <div id="timerNote" class="timer-note">Changes silently every 5 minutes</div>
+    </section>
+  </main>
+
+  <footer>
+    <span id="syncStatus">Syncing…</span>
+    <button id="adminOpenBtn" class="link-btn">Admin</button>
+  </footer>
+
+  <!-- First-Time Setup / Gender Preference Modal -->
+  <div id="setupModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Welcome to Daily Declarations</h2>
+      <p class="sub">Personalize your marriage declarations (Ephesians 5) and choose how you'd like the card to rotate silently on your screen.</p>
+      <div class="field">
+        <label>Select your profile</label>
+        <div class="gender-choice">
+          <button type="button" class="gender-btn" data-gender="male">Male</button>
+          <button type="button" class="gender-btn" data-gender="female">Female</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="setupInterval">Change declaration every</label>
+        <select id="setupInterval">
+          <option value="1">1 minute</option>
+          <option value="5" selected>5 minutes (Recommended)</option>
+          <option value="10">10 minutes</option>
+          <option value="15">15 minutes</option>
+        </select>
+      </div>
+      <button id="saveSetupBtn" class="btn btn-primary" style="width:100%;">Start Reading</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Display & Rotation Settings</h2>
+      <p class="sub">Changes apply immediately and stay silent with no notification sounds.</p>
+      <div class="field">
+        <label for="prefGender">Marriage Declarations (Ephesians 5)</label>
+        <select id="prefGender">
+          <option value="male">Male wording</option>
+          <option value="female">Female wording</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prefInterval">Rotation Interval</label>
+        <select id="prefInterval">
+          <option value="1">Every 1 minute</option>
+          <option value="5">Every 5 minutes</option>
+          <option value="10">Every 10 minutes</option>
+          <option value="15">Every 15 minutes</option>
+          <option value="30">Every 30 minutes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prefTheme">Theme</label>
+        <select id="prefTheme">
+          <option value="parchment">Soft Parchment</option>
+          <option value="light">Clean Light</option>
+          <option value="dark">Calm Dark</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button id="closeSettingsBtn" class="btn btn-ghost">Close</button>
+        <button id="saveSettingsBtn" class="btn btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="adminModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Admin Panel</h2>
+      <div id="adminLoginView">
+        <p class="sub">Sign in with your Firebase admin email and password to add or edit declarations for all devices.</p>
+        <div class="field">
+          <label for="adminEmail">Email</label>
+          <input type="email" id="adminEmail" placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Password</label>
+          <input type="password" id="adminPassword" placeholder="••••••••" />
+        </div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button id="closeAdminBtn1" class="btn btn-ghost">Cancel</button>
+          <button id="adminLoginBtn" class="btn btn-primary">Sign In</button>
+        </div>
+        <div id="adminLoginMsg" class="status-msg"></div>
+      </div>
+
+      <div id="adminDashView" style="display:none;">
+        <p class="sub">Add a new declaration. It will sync live to every device using the app.</p>
+        <div class="field">
+          <label for="newBook">Book</label>
+          <input type="text" id="newBook" placeholder="e.g., Romans" />
+        </div>
+        <div class="field">
+          <label for="newRef">Scripture Reference</label>
+          <input type="text" id="newRef" placeholder="e.g., Romans 8:37" />
+        </div>
+        <div class="field">
+          <label for="newText">Declaration Text (or Male wording if gender-specific)</label>
+          <textarea id="newText" placeholder="In all these things I am more than a conqueror..."></textarea>
+        </div>
+        <div class="field">
+          <label for="newTextFemale">Female wording (Optional — leave blank if same for all)</label>
+          <textarea id="newTextFemale" placeholder="Optional female-specific wording"></textarea>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="addDeclBtn" class="btn btn-primary">Add Declaration</button>
+          <button id="importJsonBtn" class="btn btn-ghost">Import JSON File</button>
+          <input type="file" id="importJsonInput" accept=".json" style="display:none;" />
+          <button id="adminLogoutBtn" class="btn btn-ghost">Sign Out</button>
+          <button id="closeAdminBtn2" class="btn btn-ghost">Close</button>
+        </div>
+        <div id="adminDashMsg" class="status-msg"></div>
+        <div id="adminList" class="admin-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDKs (Simple & reliable on GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyB5HGbZ7sY11NgoAp5GNz4IaxDLzYqA1lY",
+      authDomain: "bible-daily-declarations.firebaseapp.com",
+      databaseURL: "https://bible-daily-declarations-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "bible-daily-declarations",
+      storageBucket: "bible-daily-declarations.firebasestorage.app",
+      messagingSenderId: "196032911462",
+      appId: "1:196032911462:web:acd07150061d007f34b5a7"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const auth = firebase.auth();
+
+    // State
+    let allItems = [];
+    let filteredItems = [];
+    let currentIndex = 0;
+    let isPaused = false;
+    let elapsedSec = 0;
+    let timerId = null;
+    let pipWindow = null;
+
+    let prefs = {
+      gender: localStorage.getItem("decl_gender") || "",
+      intervalMin: Number(localStorage.getItem("decl_interval") || 5),
+      theme: localStorage.getItem("decl_theme") || "parchment"
+    };
+
+    document.documentElement.setAttribute("data-theme", prefs.theme);
+
+    // Elements
+    const elBookFilter = document.getElementById("bookFilter");
+    const elBookPill = document.getElementById("bookPill");
+    const elCounterPill = document.getElementById("counterPill");
+    const elDeclText = document.getElementById("declText");
+    const elDeclRef = document.getElementById("declRef");
+    const elProgressFill = document.getElementById("progressFill");
+    const elTimerNote = document.getElementById("timerNote");
+    const elSyncStatus = document.getElementById("syncStatus");
+    const elPauseBtn = document.getElementById("pauseBtn");
+
+    function getTextForUser(item) {
+      if (prefs.gender === "female" && item.textFemale) return item.textFemale;
+      return item.text || "";
+    }
+
+    function renderCurrent() {
+      if (!filteredItems.length) {
+        elBookPill.textContent = "Empty";
+        elCounterPill.textContent = "0 / 0";
+        elDeclText.textContent = "No declarations found yet. Use the Admin link in the footer to add or import your declarations.";
+        elDeclRef.textContent = "";
+        updatePiP();
+        return;
+      }
+      if (currentIndex >= filteredItems.length) currentIndex = 0;
+      if (currentIndex < 0) currentIndex = filteredItems.length - 1;
+      const item = filteredItems[currentIndex];
+      elBookPill.textContent = item.book || "Scripture";
+      elCounterPill.textContent = `${currentIndex + 1} / ${filteredItems.length}`;
+      elDeclText.textContent = getTextForUser(item);
+      elDeclRef.textContent = item.reference || "";
+      elTimerNote.textContent = isPaused
+        ? "Paused"
+        : `Changes silently every ${prefs.intervalMin} minute${prefs.intervalMin > 1 ? "s" : ""}`;
+      updatePiP();
+    }
+
+    function applyFilter() {
+      const book = elBookFilter.value;
+      filteredItems = book === "ALL"
+        ? [...allItems]
+        : allItems.filter(i => i.book === book);
+      currentIndex = 0;
+      elapsedSec = 0;
+      renderCurrent();
+    }
+
+    function refreshBookFilter() {
+      const prev = elBookFilter.value;
+      const books = [...new Set(allItems.map(i => i.book).filter(Boolean))];
+      elBookFilter.innerHTML = `<option value="ALL">All Books (${allItems.length})</option>` +
+        books.map(b => `<option value="${b}">${b}</option>`).join("");
+      if (books.includes(prev)) elBookFilter.value = prev;
+    }
+
+    function startTimer() {
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (isPaused || !filteredItems.length) return;
+        const totalSec = prefs.intervalMin * 60;
+        elapsedSec++;
+        elProgressFill.style.width = `${Math.min(100, (elapsedSec / totalSec) * 100)}%`;
+        if (elapsedSec >= totalSec) {
+          elapsedSec = 0;
+          currentIndex = (currentIndex + 1) % filteredItems.length;
+          renderCurrent();
+        }
+      }, 1000);
+    }
+
+    // Listen to Firebase Realtime Database
+    db.ref("declarations").on("value", (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        allItems = Object.entries(data).map(([id, val]) => ({ id, ...val }));
+        elSyncStatus.textContent = `Synced live • ${allItems.length} declarations`;
+      } else {
+        allItems = [];
+        elSyncStatus.textContent = "Connected • Library empty";
+      }
+      refreshBookFilter();
+      applyFilter();
+      renderAdminList();
+    }, (err) => {
+      elSyncStatus.textContent = "Sync paused (check Firebase rules)";
+      console.error(err);
+    });
+
+    // Controls
+    elBookFilter.addEventListener("change", applyFilter);
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      elapsedSec = 0; currentIndex--; renderCurrent();
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      elapsedSec = 0; currentIndex++; renderCurrent();
+    });
+    document.getElementById("shuffleBtn").addEventListener("click", () => {
+      if (!filteredItems.length) return;
+      elapsedSec = 0;
+      currentIndex = Math.floor(Math.random() * filteredItems.length);
+      renderCurrent();
+    });
+    elPauseBtn.addEventListener("click", () => {
+      isPaused = !isPaused;
+      elPauseBtn.textContent = isPaused ? "Resume" : "Pause";
+      renderCurrent();
+    });
+
+    // Document Picture-in-Picture (Always-on-top silent pinned card)
+    function updatePiP() {
+      if (!pipWindow || pipWindow.closed) return;
+      const item = filteredItems[currentIndex];
+      const txt = item ? getTextForUser(item) : "No declaration loaded";
+      const ref = item ? (item.reference || "") : "";
+      const book = item ? (item.book || "") : "";
+      const pText = pipWindow.document.getElementById("pipText");
+      const pRef = pipWindow.document.getElementById("pipRef");
+      const pBook = pipWindow.document.getElementById("pipBook");
+      if (pText) pText.textContent = txt;
+      if (pRef) pRef.textContent = ref;
+      if (pBook) pBook.textContent = book;
+    }
+
+    document.getElementById("pinBtn").addEventListener("click", async () => {
+      if (!("documentPictureInPicture" in window)) {
+        alert("Your browser does not support always-on-top pinned cards yet. Please open this app in Microsoft Edge or Google Chrome on Windows.");
+        return;
+      }
+      if (pipWindow && !pipWindow.closed) {
+        pipWindow.close();
+        return;
+      }
+      try {
+        pipWindow = await documentPictureInPicture.requestWindow({ width: 340, height: 220 });
+        pipWindow.document.body.innerHTML = `
+          <style>
+            body {
+              margin: 0; padding: 18px;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+              background: ${prefs.theme === "dark" ? "#19211d" : "#f6f3ec"};
+              color: ${prefs.theme === "dark" ? "#eef3f0" : "#1c2420"};
+              display: flex; flex-direction: column; justify-content: space-between;
+              height: 100vh; box-sizing: border-box;
+            }
+            #pipBook { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #1f4d3a; }
+            #pipText { font-size: 15px; line-height: 1.45; font-weight: 500; margin: 10px 0; overflow-y: auto; }
+            #pipRef { font-size: 12px; font-weight: 700; color: #1f4d3a; }
+          </style>
+          <div id="pipBook"></div>
+          <div id="pipText"></div>
+          <div id="pipRef"></div>
+        `;
+        updatePiP();
+      } catch (e) {
+        console.error(e);
+      }
+    });
+
+    // First-time setup modal
+    const setupModal = document.getElementById("setupModal");
+    let pickedGender = prefs.gender || "male";
+    document.querySelectorAll(".gender-btn").forEach(btn => {
+      if (btn.dataset.gender === pickedGender) btn.classList.add("selected");
+      btn.addEventListener("click", () => {
+        pickedGender = btn.dataset.gender;
+        document.querySelectorAll(".gender-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+      });
+    });
+    if (!prefs.gender) setupModal.classList.add("open");
+
+    document.getElementById("saveSetupBtn").addEventListener("click", () => {
+      prefs.gender = pickedGender;
+      prefs.intervalMin = Number(document.getElementById("setupInterval").value);
+      localStorage.setItem("decl_gender", prefs.gender);
+      localStorage.setItem("decl_interval", String(prefs.intervalMin));
+      setupModal.classList.remove("open");
+      elapsedSec = 0;
+      renderCurrent();
+    });
+
+    // Settings modal
+    const settingsModal = document.getElementById("settingsModal");
+    document.getElementById("settingsBtn").addEventListener("click", () => {
+      document.getElementById("prefGender").value = prefs.gender || "male";
+      document.getElementById("prefInterval").value = String(prefs.intervalMin);
+      document.getElementById("prefTheme").value = prefs.theme;
+      settingsModal.classList.add("open");
+    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.remove("open"));
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      prefs.gender = document.getElementById("prefGender").value;
+      prefs.intervalMin = Number(document.getElementById("prefInterval").value);
+      prefs.theme = document.getElementById("prefTheme").value;
+      localStorage.setItem("decl_gender", prefs.gender);
+      localStorage.setItem("decl_interval", String(prefs.intervalMin));
+      localStorage.setItem("decl_theme", prefs.theme);
+      document.documentElement.setAttribute("data-theme", prefs.theme);
+      settingsModal.classList.remove("open");
+      elapsedSec = 0;
+      renderCurrent();
+    });
+
+    // Admin Auth & CRUD
+    const adminModal = document.getElementById("adminModal");
+    const adminLoginView = document.getElementById("adminLoginView");
+    const adminDashView = document.getElementById("adminDashView");
+    const adminLoginMsg = document.getElementById("adminLoginMsg");
+    const adminDashMsg = document.getElementById("adminDashMsg");
+
+    document.getElementById("adminOpenBtn").addEventListener("click", () => adminModal.classList.add("open"));
+    document.getElementById("closeAdminBtn1").addEventListener("click", () => adminModal.classList.remove("open"));
+    document.getElementById("closeAdminBtn2").addEventListener("click", () => adminModal.classList.remove("open"));
+
+    auth.onAuthStateChanged(user => {
+      adminLoginView.style.display = user ? "none" : "block";
+      adminDashView.style.display = user ? "block" : "none";
+      if (user) renderAdminList();
+    });
+
+    document.getElementById("adminLoginBtn").addEventListener("click", async () => {
+      const email = document.getElementById("adminEmail").value.trim();
+      const pass = document.getElementById("adminPassword").value;
+      adminLoginMsg.textContent = "Signing in…";
+      try {
+        await auth.signInWithEmailAndPassword(email, pass);
+        adminLoginMsg.textContent = "";
+      } catch (err) {
+        adminLoginMsg.textContent = err.message;
+      }
+    });
+
+    document.getElementById("adminLogoutBtn").addEventListener("click", () => auth.signOut());
+
+    document.getElementById("addDeclBtn").addEventListener("click", async () => {
+      const book = document.getElementById("newBook").value.trim();
+      const reference = document.getElementById("newRef").value.trim();
+      const text = document.getElementById("newText").value.trim();
+      const textFemale = document.getElementById("newTextFemale").value.trim();
+      if (!book || !reference || !text) {
+        adminDashMsg.textContent = "Please fill in Book, Reference, and Declaration Text.";
+        return;
+      }
+      const payload = { book, reference, text };
+      if (textFemale) payload.textFemale = textFemale;
+      try {
+        await db.ref("declarations").push(payload);
+        document.getElementById("newRef").value = "";
+        document.getElementById("newText").value = "";
+        document.getElementById("newTextFemale").value = "";
+        adminDashMsg.textContent = "Added and synced live!";
+      } catch (err) {
+        adminDashMsg.textContent = "Error: " + err.message;
+      }
+    });
+
+    // Bulk JSON import
+    const importInput = document.getElementById("importJsonInput");
+    document.getElementById("importJsonBtn").addEventListener("click", () => importInput.click());
+    importInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const list = JSON.parse(await file.text());
+        if (!Array.isArray(list)) throw new Error("JSON must be an array of declarations.");
+        const updates = {};
+        list.forEach(item => {
+          const newKey = db.ref("declarations").push().key;
+          updates[newKey] = item;
+        });
+        await db.ref("declarations").update(updates);
+        adminDashMsg.textContent = `Imported ${list.length} declarations live!`;
+      } catch (err) {
+        adminDashMsg.textContent = "Import failed: " + err.message;
+      }
+      importInput.value = "";
+    });
+
+    function renderAdminList() {
+      const el = document.getElementById("adminList");
+      if (!el) return;
+      el.innerHTML = allItems.slice().reverse().map(item => `
+        <div class="admin-item">
+          <div><strong>${item.reference}</strong> (${item.book})<br/>${(item.text || "").slice(0, 75)}…</div>
+          <button class="btn btn-ghost" onclick="deleteDecl('${item.id}')">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    window.deleteDecl = async (id) => {
+      if (!confirm("Delete this declaration for all users?")) return;
+      try {
+        await db.ref(`declarations/${id}`).remove();
+      } catch (err) {
+        adminDashMsg.textContent = "Delete failed: " + err.message;
+      }
+    };
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+    startTimer();
+  </script>
+</body>
+</html>
