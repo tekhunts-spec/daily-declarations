@@ -93,6 +93,14 @@
       border: 1px solid var(--border);
       color: var(--text);
     }
+    .mode-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
     main {
       flex: 1;
       display: flex;
@@ -105,7 +113,7 @@
       border: 1px solid var(--border);
       border-radius: 18px;
       box-shadow: var(--shadow);
-      max-width: 680px;
+      max-width: 700px;
       width: 100%;
       padding: 36px 32px 28px;
       text-align: center;
@@ -127,7 +135,7 @@
     .meta {
       display: flex;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 20px;
       flex-wrap: wrap;
     }
@@ -139,11 +147,16 @@
       background: var(--accent-soft);
       color: var(--accent);
     }
+    .pill-muted {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
     .declaration-text {
       font-size: clamp(1.2rem, 2.5vw, 1.55rem);
       line-height: 1.55;
       font-weight: 500;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
       color: var(--text);
     }
     .reference {
@@ -151,7 +164,7 @@
       font-weight: 700;
       color: var(--accent);
       letter-spacing: 0.02em;
-      margin-bottom: 28px;
+      margin-bottom: 26px;
     }
     .card-actions {
       display: flex;
@@ -184,7 +197,6 @@
       font-size: 0.82rem;
     }
     .link-btn:hover { color: var(--accent); }
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -208,15 +220,8 @@
       padding: 24px;
       box-shadow: var(--shadow);
     }
-    .modal h2 {
-      font-size: 1.2rem;
-      margin-bottom: 8px;
-    }
-    .modal p.sub {
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin-bottom: 18px;
-    }
+    .modal h2 { font-size: 1.2rem; margin-bottom: 8px; }
+    .modal p.sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 18px; }
     .field { margin-bottom: 14px; text-align: left; }
     .field label {
       display: block;
@@ -271,21 +276,26 @@
       align-items: flex-start;
       font-size: 0.84rem;
     }
-    .status-msg {
-      font-size: 0.84rem;
-      margin-top: 10px;
-      color: var(--accent);
-    }
+    .status-msg { font-size: 0.84rem; margin-top: 10px; color: var(--accent); }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">Daily Scripture Declarations</div>
     <div class="controls-top">
+      <select id="themeFilter" class="btn btn-ghost" aria-label="Filter by theme">
+        <option value="ALL">All Themes</option>
+      </select>
       <select id="bookFilter" class="btn btn-ghost" aria-label="Filter by book">
         <option value="ALL">All Books</option>
       </select>
-      <button id="pinBtn" class="btn btn-primary" title="Float silently on top of other windows">Pin to Screen</button>
+      <select id="orderMode" class="btn btn-ghost" aria-label="Playback order">
+        <option value="themed-shuffle">By Theme (Mixed Books)</option>
+        <option value="shuffle">Random Shuffle</option>
+        <option value="book">By Book Order</option>
+      </select>
+      <span id="screenModeBadge" class="mode-badge">Home Screen Only</span>
+      <button id="pinBtn" class="btn btn-primary" title="Switch between Home Screen Only and Floating Screen Pin">Pin to Screen</button>
       <button id="settingsBtn" class="btn btn-ghost">Settings</button>
     </div>
   </header>
@@ -294,18 +304,19 @@
     <section class="card" aria-live="polite">
       <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
       <div class="meta">
-        <span id="bookPill" class="pill">Loading…</span>
-        <span id="counterPill" class="pill">0 / 0</span>
+        <span id="themePill" class="pill">Theme</span>
+        <span id="bookPill" class="pill pill-muted">Loading…</span>
+        <span id="counterPill" class="pill pill-muted">0 / 0</span>
       </div>
       <div id="declText" class="declaration-text">Connecting to declarations library…</div>
       <div id="declRef" class="reference"></div>
       <div class="card-actions">
         <button id="prevBtn" class="btn btn-ghost">Previous</button>
+        <button id="readBtn" class="btn btn-primary">Read Aloud</button>
         <button id="pauseBtn" class="btn">Pause</button>
         <button id="nextBtn" class="btn btn-ghost">Next</button>
-        <button id="shuffleBtn" class="btn btn-ghost">Shuffle</button>
       </div>
-      <div id="timerNote" class="timer-note">Changes silently every 5 minutes</div>
+      <div id="timerNote" class="timer-note">Changes silently every 5 minutes • Stays on home screen until pinned</div>
     </section>
   </main>
 
@@ -314,7 +325,7 @@
     <button id="adminOpenBtn" class="link-btn">Admin</button>
   </footer>
 
-  <!-- First-Time Setup / Gender Preference Modal -->
+  <!-- First-Time Setup Modal -->
   <div id="setupModal" class="modal-backdrop">
     <div class="modal">
       <h2>Welcome to Daily Declarations</h2>
@@ -325,6 +336,13 @@
           <button type="button" class="gender-btn" data-gender="male">Male</button>
           <button type="button" class="gender-btn" data-gender="female">Female</button>
         </div>
+      </div>
+      <div class="field">
+        <label for="setupScreenMode">Where should declarations appear?</label>
+        <select id="setupScreenMode">
+          <option value="home" selected>Home Screen Only (Does not float over other apps)</option>
+          <option value="pinned">Floating Screen Pin (Always on top when working)</option>
+        </select>
       </div>
       <div class="field">
         <label for="setupInterval">Change declaration every</label>
@@ -343,12 +361,19 @@
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal">
       <h2>Display & Rotation Settings</h2>
-      <p class="sub">Changes apply immediately and stay silent with no notification sounds.</p>
+      <p class="sub">Auto-rotation stays silent with no notification sounds. Choose whether the card stays on the home screen or floats over other screens.</p>
       <div class="field">
         <label for="prefGender">Marriage Declarations (Ephesians 5)</label>
         <select id="prefGender">
           <option value="male">Male wording</option>
           <option value="female">Female wording</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prefScreenMode">Screen Placement</label>
+        <select id="prefScreenMode">
+          <option value="home">Home Screen Only (Stays in main app window)</option>
+          <option value="pinned">Pin to Screen (Floating window over other apps)</option>
         </select>
       </div>
       <div class="field">
@@ -362,7 +387,7 @@
         </select>
       </div>
       <div class="field">
-        <label for="prefTheme">Theme</label>
+        <label for="prefTheme">Color Theme</label>
         <select id="prefTheme">
           <option value="parchment">Soft Parchment</option>
           <option value="light">Clean Light</option>
@@ -408,11 +433,15 @@
           <input type="text" id="newRef" placeholder="e.g., Romans 8:37" />
         </div>
         <div class="field">
+          <label for="newTheme">Theme (Optional — auto-assigned if blank)</label>
+          <input type="text" id="newTheme" placeholder="e.g., Identity & Grace" />
+        </div>
+        <div class="field">
           <label for="newText">Declaration Text (or Male wording if gender-specific)</label>
           <textarea id="newText" placeholder="In all these things I am more than a conqueror..."></textarea>
         </div>
         <div class="field">
-          <label for="newTextFemale">Female wording (Optional — leave blank if same for all)</label>
+          <label for="newTextFemale">Female wording (Optional)</label>
           <textarea id="newTextFemale" placeholder="Optional female-specific wording"></textarea>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -428,7 +457,7 @@
     </div>
   </div>
 
-  <!-- Firebase Compat SDKs (Simple & reliable on GitHub Pages) -->
+  <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -448,6 +477,36 @@
     const db = firebase.database();
     const auth = firebase.auth();
 
+    const THEME_RULES = [
+      { name: "Spiritual Warfare & Strength", keys: ["armor", "devil", "satan", "flaming arrows", "stand firm", "shield", "helmet", "sword", "fight", "strength", "power", "conquer", "fear", "anxious", "anxiety", "wrestle", "darkness", "strong"] },
+      { name: "Family, Marriage & Work", keys: ["wife", "husband", "marriage", "children", "father and mother", "employer", "employee", "household", "industrious", "idle", "hands", "living"] },
+      { name: "Prayer, Peace & Worship", keys: ["pray", "prayer", "supplication", "thanks", "thankful", "thanksgiving", "rejoice", "joy", "peace", "psalms", "hymns", "sing", "melody", "content"] },
+      { name: "Love, Unity & Forgiveness", keys: ["love", "forgive", "kind", "tenderhearted", "harmony", "unity", "one body", "one mind", "humil", "humble", "meek", "patient", "patience", "hospitality", "burdens", "brethren", "peace with"] },
+      { name: "Holiness & Conduct", keys: ["holy", "pure", "immorality", "anger", "angry", "bitterness", "slander", "truth", "falsehood", "tongue", "lips", "words", "sober", "self-control", "character", "obedient", "submit", "reverence", "blameless"] },
+      { name: "Gospel & Ministry", keys: ["gospel", "preach", "proclaim", "minister", "apostle", "prophet", "flock", "shepherd", "teach", "steward", "gifts", "serve", "service", "boldness", "utterance"] },
+      { name: "Hope & Eternity", keys: ["resurrection", "heaven", "eternal", "kingdom", "crown", "inheritance", "coming", "revealed", "glory", "glorious", "hope", "citizen", "prize"] },
+      { name: "Wisdom & Renewed Mind", keys: ["wisdom", "knowledge", "understanding", "discernment", "mind", "think", "philosophy", "deceiv", "misled", "light", "word of god", "scripture", "scriptures"] },
+      { name: "Identity & Grace", keys: ["elect", "chosen", "born again", "adopted", "child of god", "heir", "redeemed", "blood", "grace", "mercy", "saved", "salvation", "forgiven", "free", "righteousness", "handiwork", "seal", "saint", "reconciled"] }
+    ];
+
+    function detectTheme(item) {
+      if (item.theme && item.theme.trim()) return item.theme.trim();
+      const hay = ((item.text || "") + " " + (item.reference || "")).toLowerCase();
+      for (const rule of THEME_RULES) {
+        if (rule.keys.some(k => hay.includes(k))) return rule.name;
+      }
+      return "Identity & Grace";
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
     // State
     let allItems = [];
     let filteredItems = [];
@@ -460,13 +519,19 @@
     let prefs = {
       gender: localStorage.getItem("decl_gender") || "",
       intervalMin: Number(localStorage.getItem("decl_interval") || 5),
-      theme: localStorage.getItem("decl_theme") || "parchment"
+      theme: localStorage.getItem("decl_theme") || "parchment",
+      orderMode: localStorage.getItem("decl_order") || "themed-shuffle",
+      screenMode: localStorage.getItem("decl_screen_mode") || "home"
     };
 
     document.documentElement.setAttribute("data-theme", prefs.theme);
 
-    // Elements
+    const elThemeFilter = document.getElementById("themeFilter");
     const elBookFilter = document.getElementById("bookFilter");
+    const elOrderMode = document.getElementById("orderMode");
+    const elScreenModeBadge = document.getElementById("screenModeBadge");
+    const elPinBtn = document.getElementById("pinBtn");
+    const elThemePill = document.getElementById("themePill");
     const elBookPill = document.getElementById("bookPill");
     const elCounterPill = document.getElementById("counterPill");
     const elDeclText = document.getElementById("declText");
@@ -475,17 +540,146 @@
     const elTimerNote = document.getElementById("timerNote");
     const elSyncStatus = document.getElementById("syncStatus");
     const elPauseBtn = document.getElementById("pauseBtn");
+    const elReadBtn = document.getElementById("readBtn");
+
+    elOrderMode.value = prefs.orderMode;
+
+    function syncScreenModeUI() {
+      const isPinned = Boolean(pipWindow && !pipWindow.closed);
+      if (isPinned || prefs.screenMode === "pinned") {
+        elScreenModeBadge.textContent = "Pinned to Screen";
+        elPinBtn.textContent = "Home Screen Only";
+      } else {
+        elScreenModeBadge.textContent = "Home Screen Only";
+        elPinBtn.textContent = "Pin to Screen";
+      }
+    }
+
+    async function setScreenMode(mode) {
+      prefs.screenMode = mode;
+      localStorage.setItem("decl_screen_mode", mode);
+      if (mode === "home") {
+        if (pipWindow && !pipWindow.closed) {
+          pipWindow.close();
+        }
+        pipWindow = null;
+        syncScreenModeUI();
+        renderCurrent();
+        return;
+      }
+      if (!("documentPictureInPicture" in window)) {
+        prefs.screenMode = "home";
+        localStorage.setItem("decl_screen_mode", "home");
+        syncScreenModeUI();
+        alert("Always-on-top screen pinning is supported in Microsoft Edge and Google Chrome on desktop. Keeping it on Home Screen Only.");
+        return;
+      }
+      if (pipWindow && !pipWindow.closed) {
+        syncScreenModeUI();
+        updatePiP();
+        return;
+      }
+      try {
+        pipWindow = await documentPictureInPicture.requestWindow({ width: 350, height: 250 });
+        pipWindow.addEventListener("pagehide", () => {
+          prefs.screenMode = "home";
+          localStorage.setItem("decl_screen_mode", "home");
+          pipWindow = null;
+          syncScreenModeUI();
+          renderCurrent();
+        });
+        pipWindow.document.body.innerHTML = `
+          <style>
+            body {
+              margin: 0; padding: 16px 18px;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+              background: ${prefs.theme === "dark" ? "#19211d" : "#f6f3ec"};
+              color: ${prefs.theme === "dark" ? "#eef3f0" : "#1c2420"};
+              display: flex; flex-direction: column; justify-content: space-between;
+              height: 100vh; box-sizing: border-box;
+            }
+            .pip-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+            #pipTheme { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #1f4d3a; }
+            #pipHomeBtn {
+              background: transparent; color: #1f4d3a; border: 1px solid #1f4d3a;
+              border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+            }
+            #pipText { font-size: 15px; line-height: 1.45; font-weight: 500; margin: 10px 0; overflow-y: auto; flex: 1; }
+            .pip-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+            #pipRef { font-size: 12px; font-weight: 700; color: #1f4d3a; }
+            #pipReadBtn {
+              background: #1f4d3a; color: #fff; border: none; border-radius: 6px;
+              padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+            }
+          </style>
+          <div class="pip-top">
+            <div id="pipTheme"></div>
+            <button id="pipHomeBtn">Home Only</button>
+          </div>
+          <div id="pipText"></div>
+          <div class="pip-foot">
+            <div id="pipRef"></div>
+            <button id="pipReadBtn">Read Aloud</button>
+          </div>
+        `;
+        pipWindow.document.getElementById("pipHomeBtn").addEventListener("click", () => setScreenMode("home"));
+        pipWindow.document.getElementById("pipReadBtn").addEventListener("click", speakCurrent);
+        syncScreenModeUI();
+        updatePiP();
+      } catch (e) {
+        prefs.screenMode = "home";
+        localStorage.setItem("decl_screen_mode", "home");
+        syncScreenModeUI();
+        console.error(e);
+      }
+    }
 
     function getTextForUser(item) {
       if (prefs.gender === "female" && item.textFemale) return item.textFemale;
       return item.text || "";
     }
 
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      elReadBtn.textContent = "Read Aloud";
+      if (pipWindow && !pipWindow.closed) {
+        const btn = pipWindow.document.getElementById("pipReadBtn");
+        if (btn) btn.textContent = "Read Aloud";
+      }
+    }
+
+    function speakCurrent() {
+      if (!("speechSynthesis" in window)) {
+        alert("Read Aloud is not supported in this browser. Try Microsoft Edge or Google Chrome.");
+        return;
+      }
+      if (window.speechSynthesis.speaking) {
+        stopSpeaking();
+        return;
+      }
+      const item = filteredItems[currentIndex];
+      if (!item) return;
+      const msg = new SpeechSynthesisUtterance(`${getTextForUser(item)}. ${item.reference || ""}`);
+      msg.rate = 0.94;
+      msg.onend = stopSpeaking;
+      msg.onerror = stopSpeaking;
+      window.speechSynthesis.speak(msg);
+      elReadBtn.textContent = "Stop Reading";
+      if (pipWindow && !pipWindow.closed) {
+        const btn = pipWindow.document.getElementById("pipReadBtn");
+        if (btn) btn.textContent = "Stop";
+      }
+    }
+
     function renderCurrent() {
+      syncScreenModeUI();
       if (!filteredItems.length) {
-        elBookPill.textContent = "Empty";
+        elThemePill.textContent = "Empty";
+        elBookPill.textContent = "";
         elCounterPill.textContent = "0 / 0";
-        elDeclText.textContent = "No declarations found yet. Use the Admin link in the footer to add or import your declarations.";
+        elDeclText.textContent = "No declarations found for this filter. Use the Admin link in the footer to add declarations.";
         elDeclRef.textContent = "";
         updatePiP();
         return;
@@ -493,32 +687,64 @@
       if (currentIndex >= filteredItems.length) currentIndex = 0;
       if (currentIndex < 0) currentIndex = filteredItems.length - 1;
       const item = filteredItems[currentIndex];
+      const placementNote = prefs.screenMode === "pinned" ? "Pinned to screen" : "Home screen only";
+      elThemePill.textContent = item._theme;
       elBookPill.textContent = item.book || "Scripture";
       elCounterPill.textContent = `${currentIndex + 1} / ${filteredItems.length}`;
       elDeclText.textContent = getTextForUser(item);
       elDeclRef.textContent = item.reference || "";
       elTimerNote.textContent = isPaused
-        ? "Paused"
-        : `Changes silently every ${prefs.intervalMin} minute${prefs.intervalMin > 1 ? "s" : ""}`;
+        ? `Paused • ${placementNote}`
+        : `Changes silently every ${prefs.intervalMin} minute${prefs.intervalMin > 1 ? "s" : ""} • ${placementNote}`;
       updatePiP();
     }
 
+    function buildOrderedList(items) {
+      const mode = elOrderMode.value;
+      if (mode === "book") return [...items];
+      if (mode === "shuffle") return shuffleArray(items);
+      const groups = {};
+      items.forEach(item => {
+        const t = item._theme;
+        if (!groups[t]) groups[t] = [];
+        groups[t].push(item);
+      });
+      const themeOrder = shuffleArray(Object.keys(groups));
+      let result = [];
+      themeOrder.forEach(t => {
+        result = result.concat(shuffleArray(groups[t]));
+      });
+      return result;
+    }
+
     function applyFilter() {
+      stopSpeaking();
       const book = elBookFilter.value;
-      filteredItems = book === "ALL"
-        ? [...allItems]
-        : allItems.filter(i => i.book === book);
+      const theme = elThemeFilter.value;
+      const base = allItems.filter(i => {
+        const okBook = book === "ALL" || i.book === book;
+        const okTheme = theme === "ALL" || i._theme === theme;
+        return okBook && okTheme;
+      });
+      filteredItems = buildOrderedList(base);
       currentIndex = 0;
       elapsedSec = 0;
       renderCurrent();
     }
 
-    function refreshBookFilter() {
-      const prev = elBookFilter.value;
+    function refreshFilters() {
+      const prevBook = elBookFilter.value;
+      const prevTheme = elThemeFilter.value;
       const books = [...new Set(allItems.map(i => i.book).filter(Boolean))];
+      const themes = [...new Set(allItems.map(i => i._theme).filter(Boolean))].sort();
+
       elBookFilter.innerHTML = `<option value="ALL">All Books (${allItems.length})</option>` +
         books.map(b => `<option value="${b}">${b}</option>`).join("");
-      if (books.includes(prev)) elBookFilter.value = prev;
+      elThemeFilter.innerHTML = `<option value="ALL">All Themes (${themes.length})</option>` +
+        themes.map(t => `<option value="${t}">${t}</option>`).join("");
+
+      if (books.includes(prevBook)) elBookFilter.value = prevBook;
+      if (themes.includes(prevTheme)) elThemeFilter.value = prevTheme;
     }
 
     function startTimer() {
@@ -530,23 +756,27 @@
         elProgressFill.style.width = `${Math.min(100, (elapsedSec / totalSec) * 100)}%`;
         if (elapsedSec >= totalSec) {
           elapsedSec = 0;
+          stopSpeaking();
           currentIndex = (currentIndex + 1) % filteredItems.length;
           renderCurrent();
         }
       }, 1000);
     }
 
-    // Listen to Firebase Realtime Database
     db.ref("declarations").on("value", (snapshot) => {
       const data = snapshot.val();
       if (data) {
-        allItems = Object.entries(data).map(([id, val]) => ({ id, ...val }));
+        allItems = Object.entries(data).map(([id, val]) => ({
+          id,
+          ...val,
+          _theme: detectTheme(val)
+        }));
         elSyncStatus.textContent = `Synced live • ${allItems.length} declarations`;
       } else {
         allItems = [];
         elSyncStatus.textContent = "Connected • Library empty";
       }
-      refreshBookFilter();
+      refreshFilters();
       applyFilter();
       renderAdminList();
     }, (err) => {
@@ -554,75 +784,41 @@
       console.error(err);
     });
 
-    // Controls
     elBookFilter.addEventListener("change", applyFilter);
+    elThemeFilter.addEventListener("change", applyFilter);
+    elOrderMode.addEventListener("change", () => {
+      prefs.orderMode = elOrderMode.value;
+      localStorage.setItem("decl_order", prefs.orderMode);
+      applyFilter();
+    });
     document.getElementById("prevBtn").addEventListener("click", () => {
-      elapsedSec = 0; currentIndex--; renderCurrent();
+      stopSpeaking(); elapsedSec = 0; currentIndex--; renderCurrent();
     });
     document.getElementById("nextBtn").addEventListener("click", () => {
-      elapsedSec = 0; currentIndex++; renderCurrent();
+      stopSpeaking(); elapsedSec = 0; currentIndex++; renderCurrent();
     });
-    document.getElementById("shuffleBtn").addEventListener("click", () => {
-      if (!filteredItems.length) return;
-      elapsedSec = 0;
-      currentIndex = Math.floor(Math.random() * filteredItems.length);
-      renderCurrent();
-    });
+    elReadBtn.addEventListener("click", speakCurrent);
     elPauseBtn.addEventListener("click", () => {
       isPaused = !isPaused;
       elPauseBtn.textContent = isPaused ? "Resume" : "Pause";
       renderCurrent();
     });
 
-    // Document Picture-in-Picture (Always-on-top silent pinned card)
+    elPinBtn.addEventListener("click", () => {
+      const isPinned = Boolean(pipWindow && !pipWindow.closed);
+      setScreenMode(isPinned ? "home" : "pinned");
+    });
+
     function updatePiP() {
       if (!pipWindow || pipWindow.closed) return;
       const item = filteredItems[currentIndex];
-      const txt = item ? getTextForUser(item) : "No declaration loaded";
-      const ref = item ? (item.reference || "") : "";
-      const book = item ? (item.book || "") : "";
+      const pTheme = pipWindow.document.getElementById("pipTheme");
       const pText = pipWindow.document.getElementById("pipText");
       const pRef = pipWindow.document.getElementById("pipRef");
-      const pBook = pipWindow.document.getElementById("pipBook");
-      if (pText) pText.textContent = txt;
-      if (pRef) pRef.textContent = ref;
-      if (pBook) pBook.textContent = book;
+      if (pTheme) pTheme.textContent = item ? item._theme : "";
+      if (pText) pText.textContent = item ? getTextForUser(item) : "No declaration loaded";
+      if (pRef) pRef.textContent = item ? (item.reference || "") : "";
     }
-
-    document.getElementById("pinBtn").addEventListener("click", async () => {
-      if (!("documentPictureInPicture" in window)) {
-        alert("Your browser does not support always-on-top pinned cards yet. Please open this app in Microsoft Edge or Google Chrome on Windows.");
-        return;
-      }
-      if (pipWindow && !pipWindow.closed) {
-        pipWindow.close();
-        return;
-      }
-      try {
-        pipWindow = await documentPictureInPicture.requestWindow({ width: 340, height: 220 });
-        pipWindow.document.body.innerHTML = `
-          <style>
-            body {
-              margin: 0; padding: 18px;
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-              background: ${prefs.theme === "dark" ? "#19211d" : "#f6f3ec"};
-              color: ${prefs.theme === "dark" ? "#eef3f0" : "#1c2420"};
-              display: flex; flex-direction: column; justify-content: space-between;
-              height: 100vh; box-sizing: border-box;
-            }
-            #pipBook { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #1f4d3a; }
-            #pipText { font-size: 15px; line-height: 1.45; font-weight: 500; margin: 10px 0; overflow-y: auto; }
-            #pipRef { font-size: 12px; font-weight: 700; color: #1f4d3a; }
-          </style>
-          <div id="pipBook"></div>
-          <div id="pipText"></div>
-          <div id="pipRef"></div>
-        `;
-        updatePiP();
-      } catch (e) {
-        console.error(e);
-      }
-    });
 
     // First-time setup modal
     const setupModal = document.getElementById("setupModal");
@@ -637,29 +833,37 @@
     });
     if (!prefs.gender) setupModal.classList.add("open");
 
-    document.getElementById("saveSetupBtn").addEventListener("click", () => {
+    document.getElementById("saveSetupBtn").addEventListener("click", async () => {
       prefs.gender = pickedGender;
       prefs.intervalMin = Number(document.getElementById("setupInterval").value);
+      const chosenMode = document.getElementById("setupScreenMode").value;
       localStorage.setItem("decl_gender", prefs.gender);
       localStorage.setItem("decl_interval", String(prefs.intervalMin));
       setupModal.classList.remove("open");
       elapsedSec = 0;
       renderCurrent();
+      if (chosenMode === "pinned") {
+        await setScreenMode("pinned");
+      } else {
+        await setScreenMode("home");
+      }
     });
 
     // Settings modal
     const settingsModal = document.getElementById("settingsModal");
     document.getElementById("settingsBtn").addEventListener("click", () => {
       document.getElementById("prefGender").value = prefs.gender || "male";
+      document.getElementById("prefScreenMode").value = prefs.screenMode;
       document.getElementById("prefInterval").value = String(prefs.intervalMin);
       document.getElementById("prefTheme").value = prefs.theme;
       settingsModal.classList.add("open");
     });
     document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.remove("open"));
-    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+    document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
       prefs.gender = document.getElementById("prefGender").value;
       prefs.intervalMin = Number(document.getElementById("prefInterval").value);
       prefs.theme = document.getElementById("prefTheme").value;
+      const chosenMode = document.getElementById("prefScreenMode").value;
       localStorage.setItem("decl_gender", prefs.gender);
       localStorage.setItem("decl_interval", String(prefs.intervalMin));
       localStorage.setItem("decl_theme", prefs.theme);
@@ -667,6 +871,7 @@
       settingsModal.classList.remove("open");
       elapsedSec = 0;
       renderCurrent();
+      await setScreenMode(chosenMode);
     });
 
     // Admin Auth & CRUD
@@ -703,6 +908,7 @@
     document.getElementById("addDeclBtn").addEventListener("click", async () => {
       const book = document.getElementById("newBook").value.trim();
       const reference = document.getElementById("newRef").value.trim();
+      const theme = document.getElementById("newTheme").value.trim();
       const text = document.getElementById("newText").value.trim();
       const textFemale = document.getElementById("newTextFemale").value.trim();
       if (!book || !reference || !text) {
@@ -710,10 +916,12 @@
         return;
       }
       const payload = { book, reference, text };
+      if (theme) payload.theme = theme;
       if (textFemale) payload.textFemale = textFemale;
       try {
         await db.ref("declarations").push(payload);
         document.getElementById("newRef").value = "";
+        document.getElementById("newTheme").value = "";
         document.getElementById("newText").value = "";
         document.getElementById("newTextFemale").value = "";
         adminDashMsg.textContent = "Added and synced live!";
@@ -722,7 +930,6 @@
       }
     });
 
-    // Bulk JSON import
     const importInput = document.getElementById("importJsonInput");
     document.getElementById("importJsonBtn").addEventListener("click", () => importInput.click());
     importInput.addEventListener("change", async (e) => {
@@ -749,7 +956,7 @@
       if (!el) return;
       el.innerHTML = allItems.slice().reverse().map(item => `
         <div class="admin-item">
-          <div><strong>${item.reference}</strong> (${item.book})<br/>${(item.text || "").slice(0, 75)}…</div>
+          <div><strong>${item.reference}</strong> (${item._theme})<br/>${(item.text || "").slice(0, 75)}…</div>
           <button class="btn btn-ghost" onclick="deleteDecl('${item.id}')">Delete</button>
         </div>
       `).join("");
@@ -768,6 +975,7 @@
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
     startTimer();
+    renderCurrent();
   </script>
 </body>
 </html>
