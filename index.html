@@ -93,13 +93,25 @@
       border: 1px solid var(--border);
       color: var(--text);
     }
-    .mode-badge {
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 5px 10px;
+    .mode-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
       border-radius: 8px;
-      background: var(--accent-soft);
-      color: var(--accent);
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-switch button.active {
+      background: var(--accent);
+      color: #fff;
     }
     main {
       flex: 1;
@@ -239,6 +251,12 @@
       color: var(--text);
     }
     .field textarea { min-height: 82px; resize: vertical; }
+    .voice-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .voice-row select { flex: 1; }
     .gender-choice {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -294,8 +312,10 @@
         <option value="shuffle">Random Shuffle</option>
         <option value="book">By Book Order</option>
       </select>
-      <span id="screenModeBadge" class="mode-badge">Home Screen Only</span>
-      <button id="pinBtn" class="btn btn-primary" title="Switch between Home Screen Only and Floating Screen Pin">Pin to Screen</button>
+      <div class="mode-switch" role="group" aria-label="Screen placement">
+        <button type="button" id="modeHomeBtn" class="active" title="Keep declarations inside this app window">Home Only</button>
+        <button type="button" id="modePinBtn" title="Float card on top of other windows">Pin to Screen</button>
+      </div>
       <button id="settingsBtn" class="btn btn-ghost">Settings</button>
     </div>
   </header>
@@ -316,7 +336,7 @@
         <button id="pauseBtn" class="btn">Pause</button>
         <button id="nextBtn" class="btn btn-ghost">Next</button>
       </div>
-      <div id="timerNote" class="timer-note">Changes silently every 5 minutes • Stays on home screen until pinned</div>
+      <div id="timerNote" class="timer-note">Changes silently every 5 minutes • Home Only (inside app window)</div>
     </section>
   </main>
 
@@ -329,7 +349,7 @@
   <div id="setupModal" class="modal-backdrop">
     <div class="modal">
       <h2>Welcome to Daily Declarations</h2>
-      <p class="sub">Personalize your marriage declarations (Ephesians 5) and choose how you'd like the card to rotate silently on your screen.</p>
+      <p class="sub">Personalize your marriage declarations (Ephesians 5) and choose how you'd like the card to rotate silently.</p>
       <div class="field">
         <label>Select your profile</label>
         <div class="gender-choice">
@@ -340,8 +360,8 @@
       <div class="field">
         <label for="setupScreenMode">Where should declarations appear?</label>
         <select id="setupScreenMode">
-          <option value="home" selected>Home Screen Only (Does not float over other apps)</option>
-          <option value="pinned">Floating Screen Pin (Always on top when working)</option>
+          <option value="home" selected>Home Only (Stays inside this app window)</option>
+          <option value="pinned">Pin to Screen (Floating card over other apps)</option>
         </select>
       </div>
       <div class="field">
@@ -360,8 +380,8 @@
   <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal">
-      <h2>Display & Rotation Settings</h2>
-      <p class="sub">Auto-rotation stays silent with no notification sounds. Choose whether the card stays on the home screen or floats over other screens.</p>
+      <h2>Display, Rotation & Voice Settings</h2>
+      <p class="sub">Choose your preferred screen mode, theme, rotation interval, and Read Aloud voice (American, British, Asian, Male, or Female voices installed on your device).</p>
       <div class="field">
         <label for="prefGender">Marriage Declarations (Ephesians 5)</label>
         <select id="prefGender">
@@ -372,9 +392,16 @@
       <div class="field">
         <label for="prefScreenMode">Screen Placement</label>
         <select id="prefScreenMode">
-          <option value="home">Home Screen Only (Stays in main app window)</option>
+          <option value="home">Home Only (Stays inside this app window)</option>
           <option value="pinned">Pin to Screen (Floating window over other apps)</option>
         </select>
+      </div>
+      <div class="field">
+        <label for="prefVoice">Read Aloud Voice</label>
+        <div class="voice-row">
+          <select id="prefVoice"></select>
+          <button type="button" id="testVoiceBtn" class="btn btn-ghost">Test</button>
+        </div>
       </div>
       <div class="field">
         <label for="prefInterval">Rotation Interval</label>
@@ -515,13 +542,15 @@
     let elapsedSec = 0;
     let timerId = null;
     let pipWindow = null;
+    let availableVoices = [];
 
     let prefs = {
       gender: localStorage.getItem("decl_gender") || "",
       intervalMin: Number(localStorage.getItem("decl_interval") || 5),
       theme: localStorage.getItem("decl_theme") || "parchment",
       orderMode: localStorage.getItem("decl_order") || "themed-shuffle",
-      screenMode: localStorage.getItem("decl_screen_mode") || "home"
+      screenMode: localStorage.getItem("decl_screen_mode") || "home",
+      voiceName: localStorage.getItem("decl_voice") || ""
     };
 
     document.documentElement.setAttribute("data-theme", prefs.theme);
@@ -529,8 +558,8 @@
     const elThemeFilter = document.getElementById("themeFilter");
     const elBookFilter = document.getElementById("bookFilter");
     const elOrderMode = document.getElementById("orderMode");
-    const elScreenModeBadge = document.getElementById("screenModeBadge");
-    const elPinBtn = document.getElementById("pinBtn");
+    const elModeHomeBtn = document.getElementById("modeHomeBtn");
+    const elModePinBtn = document.getElementById("modePinBtn");
     const elThemePill = document.getElementById("themePill");
     const elBookPill = document.getElementById("bookPill");
     const elCounterPill = document.getElementById("counterPill");
@@ -541,18 +570,33 @@
     const elSyncStatus = document.getElementById("syncStatus");
     const elPauseBtn = document.getElementById("pauseBtn");
     const elReadBtn = document.getElementById("readBtn");
+    const elPrefVoice = document.getElementById("prefVoice");
 
     elOrderMode.value = prefs.orderMode;
 
+    // Load & populate browser voices (Male/Female, US, UK, Asian, etc.)
+    function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
+      availableVoices = window.speechSynthesis.getVoices() || [];
+      const sorted = [...availableVoices].sort((a, b) => {
+        const aEn = a.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        const bEn = b.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        if (aEn !== bEn) return aEn - bEn;
+        return a.name.localeCompare(b.name);
+      });
+      elPrefVoice.innerHTML = `<option value="">Default Device Voice</option>` +
+        sorted.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join("");
+      if (prefs.voiceName) elPrefVoice.value = prefs.voiceName;
+    }
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
     function syncScreenModeUI() {
       const isPinned = Boolean(pipWindow && !pipWindow.closed);
-      if (isPinned || prefs.screenMode === "pinned") {
-        elScreenModeBadge.textContent = "Pinned to Screen";
-        elPinBtn.textContent = "Home Screen Only";
-      } else {
-        elScreenModeBadge.textContent = "Home Screen Only";
-        elPinBtn.textContent = "Pin to Screen";
-      }
+      elModeHomeBtn.classList.toggle("active", !isPinned);
+      elModePinBtn.classList.toggle("active", isPinned);
     }
 
     async function setScreenMode(mode) {
@@ -563,6 +607,7 @@
           pipWindow.close();
         }
         pipWindow = null;
+        window.focus();
         syncScreenModeUI();
         renderCurrent();
         return;
@@ -571,7 +616,7 @@
         prefs.screenMode = "home";
         localStorage.setItem("decl_screen_mode", "home");
         syncScreenModeUI();
-        alert("Always-on-top screen pinning is supported in Microsoft Edge and Google Chrome on desktop. Keeping it on Home Screen Only.");
+        alert("Always-on-top screen pinning is supported in Microsoft Edge and Google Chrome on desktop. Keeping it on Home Only.");
         return;
       }
       if (pipWindow && !pipWindow.closed) {
@@ -614,7 +659,7 @@
           </style>
           <div class="pip-top">
             <div id="pipTheme"></div>
-            <button id="pipHomeBtn">Home Only</button>
+            <button id="pipHomeBtn">Return to App</button>
           </div>
           <div id="pipText"></div>
           <div class="pip-foot">
@@ -634,6 +679,9 @@
       }
     }
 
+    elModeHomeBtn.addEventListener("click", () => setScreenMode("home"));
+    elModePinBtn.addEventListener("click", () => setScreenMode("pinned"));
+
     function getTextForUser(item) {
       if (prefs.gender === "female" && item.textFemale) return item.textFemale;
       return item.text || "";
@@ -650,6 +698,17 @@
       }
     }
 
+    function createUtterance(text, overrideVoiceName) {
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.rate = 0.94;
+      const targetName = overrideVoiceName !== undefined ? overrideVoiceName : prefs.voiceName;
+      if (targetName) {
+        const chosen = availableVoices.find(v => v.name === targetName);
+        if (chosen) msg.voice = chosen;
+      }
+      return msg;
+    }
+
     function speakCurrent() {
       if (!("speechSynthesis" in window)) {
         alert("Read Aloud is not supported in this browser. Try Microsoft Edge or Google Chrome.");
@@ -661,8 +720,7 @@
       }
       const item = filteredItems[currentIndex];
       if (!item) return;
-      const msg = new SpeechSynthesisUtterance(`${getTextForUser(item)}. ${item.reference || ""}`);
-      msg.rate = 0.94;
+      const msg = createUtterance(`${getTextForUser(item)}. ${item.reference || ""}`);
       msg.onend = stopSpeaking;
       msg.onerror = stopSpeaking;
       window.speechSynthesis.speak(msg);
@@ -672,6 +730,13 @@
         if (btn) btn.textContent = "Stop";
       }
     }
+
+    document.getElementById("testVoiceBtn").addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const msg = createUtterance("I am blessed and strengthened in the Lord.", elPrefVoice.value);
+      window.speechSynthesis.speak(msg);
+    });
 
     function renderCurrent() {
       syncScreenModeUI();
@@ -687,7 +752,7 @@
       if (currentIndex >= filteredItems.length) currentIndex = 0;
       if (currentIndex < 0) currentIndex = filteredItems.length - 1;
       const item = filteredItems[currentIndex];
-      const placementNote = prefs.screenMode === "pinned" ? "Pinned to screen" : "Home screen only";
+      const placementNote = (pipWindow && !pipWindow.closed) ? "Pinned to screen" : "Home Only (inside app window)";
       elThemePill.textContent = item._theme;
       elBookPill.textContent = item.book || "Scripture";
       elCounterPill.textContent = `${currentIndex + 1} / ${filteredItems.length}`;
@@ -804,11 +869,6 @@
       renderCurrent();
     });
 
-    elPinBtn.addEventListener("click", () => {
-      const isPinned = Boolean(pipWindow && !pipWindow.closed);
-      setScreenMode(isPinned ? "home" : "pinned");
-    });
-
     function updatePiP() {
       if (!pipWindow || pipWindow.closed) return;
       const item = filteredItems[currentIndex];
@@ -842,20 +902,18 @@
       setupModal.classList.remove("open");
       elapsedSec = 0;
       renderCurrent();
-      if (chosenMode === "pinned") {
-        await setScreenMode("pinned");
-      } else {
-        await setScreenMode("home");
-      }
+      await setScreenMode(chosenMode);
     });
 
     // Settings modal
     const settingsModal = document.getElementById("settingsModal");
     document.getElementById("settingsBtn").addEventListener("click", () => {
+      loadVoices();
       document.getElementById("prefGender").value = prefs.gender || "male";
-      document.getElementById("prefScreenMode").value = prefs.screenMode;
+      document.getElementById("prefScreenMode").value = (pipWindow && !pipWindow.closed) ? "pinned" : "home";
       document.getElementById("prefInterval").value = String(prefs.intervalMin);
       document.getElementById("prefTheme").value = prefs.theme;
+      if (prefs.voiceName) elPrefVoice.value = prefs.voiceName;
       settingsModal.classList.add("open");
     });
     document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.remove("open"));
@@ -863,10 +921,12 @@
       prefs.gender = document.getElementById("prefGender").value;
       prefs.intervalMin = Number(document.getElementById("prefInterval").value);
       prefs.theme = document.getElementById("prefTheme").value;
+      prefs.voiceName = elPrefVoice.value;
       const chosenMode = document.getElementById("prefScreenMode").value;
       localStorage.setItem("decl_gender", prefs.gender);
       localStorage.setItem("decl_interval", String(prefs.intervalMin));
       localStorage.setItem("decl_theme", prefs.theme);
+      localStorage.setItem("decl_voice", prefs.voiceName);
       document.documentElement.setAttribute("data-theme", prefs.theme);
       settingsModal.classList.remove("open");
       elapsedSec = 0;
