@@ -319,7 +319,7 @@
           enable: true,
         },
         serviceWorkerPath: "daily-declarations/sw.js",
-serviceWorkerParam: { scope: "/daily-declarations/" }
+        serviceWorkerParam: { scope: "/daily-declarations/" }
       });
     });
 
@@ -819,6 +819,38 @@ serviceWorkerParam: { scope: "/daily-declarations/" }
       window.speechSynthesis.speak(msg);
     });
 
+    // Send a local notification showing the actual scripture declaration (works offline)
+    async function showDeclarationNotification(item) {
+      if (!item) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+      const title = `Daily Declaration • ${item.reference || item._theme || "Scripture"}`;
+      const body = getTextForUser(item);
+      const options = {
+        body,
+        icon: "./icons/icon-192.png",
+        tag: "daily-declaration-active",
+        renotify: true,
+        requireInteraction: false,
+        data: {
+          url: "https://tekhunts-spec.github.io/daily-declarations/"
+        }
+      };
+
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration("/daily-declarations/") || await navigator.serviceWorker.ready;
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, options);
+            return;
+          }
+        }
+        new Notification(title, options);
+      } catch (err) {
+        console.warn("Local declaration notification skipped:", err);
+      }
+    }
+
     // Phone Notification & Web Push Subscription Helpers
     async function refreshAlertStatus() {
       if (!("Notification" in window)) {
@@ -856,7 +888,7 @@ serviceWorkerParam: { scope: "/daily-declarations/" }
         }
         await triggerOneSignalSubscribe();
         if (!elPushSubBox.value && Notification.permission === "granted") {
-          elAlertStatusMsg.textContent = "Permission granted on browser. Confirm OneSignalSDKWorker.js is at /daily-declarations/OneSignalSDKWorker.js and check OneSignal Audience → Subscriptions.";
+          elAlertStatusMsg.textContent = "Permission granted on browser. Check OneSignal Audience → Subscriptions to confirm your device.";
         } else if (!elPushSubBox.value) {
           elAlertStatusMsg.textContent = `Notification permission: ${Notification.permission}`;
         }
@@ -875,13 +907,9 @@ serviceWorkerParam: { scope: "/daily-declarations/" }
         }
       }
       const item = filteredItems[currentIndex];
-      const title = item ? `Daily Declaration • ${item.reference || item._theme}` : "Daily Scripture Declaration";
-      const body = item ? getTextForUser(item) : "I am blessed and strengthened in the Lord.";
-      const reg = await navigator.serviceWorker.ready;
-      await reg.showNotification(title, {
-        body,
-        icon: "./icons/icon-192.png",
-        requireInteraction: false
+      await showDeclarationNotification(item || {
+        reference: "Scripture",
+        text: "I am blessed and strengthened in the Lord."
       });
       elAlertStatusMsg.textContent = "Test notification sent—check your lock screen or notification shade (swipe away anytime).";
     });
@@ -972,6 +1000,7 @@ serviceWorkerParam: { scope: "/daily-declarations/" }
           stopSpeaking();
           currentIndex = (currentIndex + 1) % filteredItems.length;
           renderCurrent();
+          showDeclarationNotification(filteredItems[currentIndex]);
         }
       }, 1000);
     }
@@ -1203,7 +1232,7 @@ serviceWorkerParam: { scope: "/daily-declarations/" }
     };
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      navigator.serviceWorker.register("sw.js", { scope: "/daily-declarations/" }).catch(() => {});
     }
     startTimer();
     renderCurrent();
