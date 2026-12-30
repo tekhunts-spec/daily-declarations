@@ -295,6 +295,18 @@
       font-size: 0.84rem;
     }
     .status-msg { font-size: 0.84rem; margin-top: 10px; color: var(--accent); }
+    .sub-box {
+      width: 100%;
+      min-height: 76px;
+      font-size: 0.75rem;
+      font-family: monospace;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
@@ -381,7 +393,7 @@
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal">
       <h2>Display, Rotation & Voice Settings</h2>
-      <p class="sub">Choose your preferred screen mode, theme, rotation interval, and Read Aloud voice (American, British, Asian, Male, or Female voices installed on your device).</p>
+      <p class="sub">Choose your preferred screen mode, theme, rotation interval, Read Aloud voice, and phone lock-screen/notification alerts.</p>
       <div class="field">
         <label for="prefGender">Marriage Declarations (Ephesians 5)</label>
         <select id="prefGender">
@@ -420,6 +432,16 @@
           <option value="light">Clean Light</option>
           <option value="dark">Calm Dark</option>
         </select>
+      </div>
+      <div class="field">
+        <label>Phone Lock-Screen & Notification Alerts</label>
+        <p class="sub" style="margin-bottom:8px;">Shows on your phone's lock screen when locked, stays in notifications when unlocked, and can be swiped away anytime. (On iPhone, add this app to your Home Screen first.)</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="enableAlertsBtn" class="btn btn-primary">Enable Declaration Alerts</button>
+          <button type="button" id="testAlertBtn" class="btn btn-ghost">Send Test Alert</button>
+        </div>
+        <div id="alertStatusMsg" class="status-msg"></div>
+        <textarea id="pushSubBox" class="sub-box" readonly placeholder="Your device push subscription endpoint will appear here once enabled for a push sender..."></textarea>
       </div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
         <button id="closeSettingsBtn" class="btn btn-ghost">Close</button>
@@ -536,7 +558,6 @@
       return a;
     }
 
-    // State
     let allItems = [];
     let filteredItems = [];
     let currentIndex = 0;
@@ -573,6 +594,8 @@
     const elPauseBtn = document.getElementById("pauseBtn");
     const elReadBtn = document.getElementById("readBtn");
     const elPrefVoice = document.getElementById("prefVoice");
+    const elAlertStatusMsg = document.getElementById("alertStatusMsg");
+    const elPushSubBox = document.getElementById("pushSubBox");
 
     elOrderMode.value = prefs.orderMode;
 
@@ -739,6 +762,78 @@
       window.speechSynthesis.speak(msg);
     });
 
+    // Phone Notification & Web Push Subscription Helpers
+    async function refreshAlertStatus() {
+      if (!("Notification" in window)) {
+        elAlertStatusMsg.textContent = "Notifications are not supported on this browser.";
+        return;
+      }
+      elAlertStatusMsg.textContent = `Notification permission: ${Notification.permission}`;
+      if (Notification.permission === "granted" && "serviceWorker" in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            elPushSubBox.value = JSON.stringify(sub);
+          }
+        } catch (err) {
+          console.warn("Could not inspect push subscription:", err);
+        }
+      }
+    }
+
+    document.getElementById("enableAlertsBtn").addEventListener("click", async () => {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        elAlertStatusMsg.textContent = "This browser does not support mobile web notifications.";
+        return;
+      }
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+      if (isIos && !isStandalone) {
+        elAlertStatusMsg.textContent = "On iPhone/iPad, tap Share → Add to Home Screen first, then open the app from your Home Screen.";
+        return;
+      }
+      try {
+        const permission = await Notification.requestPermission();
+        elAlertStatusMsg.textContent = `Notification permission: ${permission}`;
+        if (permission !== "granted") return;
+
+        const reg = await navigator.serviceWorker.ready;
+        if ("pushManager" in reg) {
+          const existing = await reg.pushManager.getSubscription();
+          if (existing) {
+            elPushSubBox.value = JSON.stringify(existing);
+            elAlertStatusMsg.textContent = "Alerts enabled. Subscription ready for your push sender.";
+          } else {
+            elAlertStatusMsg.textContent = "Permission granted! Connect a push sender (such as OneSignal or a Web Push server with your VAPID public key) to deliver scheduled lock-screen alerts.";
+          }
+        }
+      } catch (err) {
+        elAlertStatusMsg.textContent = "Could not enable alerts: " + err.message;
+      }
+    });
+
+    document.getElementById("testAlertBtn").addEventListener("click", async () => {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+      if (Notification.permission !== "granted") {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          elAlertStatusMsg.textContent = "Please allow notifications first.";
+          return;
+        }
+      }
+      const item = filteredItems[currentIndex];
+      const title = item ? `Daily Declaration • ${item.reference || item._theme}` : "Daily Scripture Declaration";
+      const body = item ? getTextForUser(item) : "I am blessed and strengthened in the Lord.";
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, {
+        body,
+        icon: "./icons/icon-192.png",
+        requireInteraction: false
+      });
+      elAlertStatusMsg.textContent = "Test notification sent—check your lock screen or notification shade (swipe away anytime).";
+    });
+
     function renderCurrent() {
       syncScreenModeUI();
       if (!filteredItems.length) {
@@ -846,7 +941,6 @@
       renderAdminList();
     }
 
-    // Load cached declarations immediately on startup so offline works right away
     try {
       const savedRaw = localStorage.getItem(OFFLINE_CACHE_KEY);
       if (savedRaw) {
@@ -857,7 +951,6 @@
       console.warn("Could not read offline cache:", e);
     }
 
-    // Sync live updates from Firebase when online, and save a fresh offline copy
     db.ref("declarations").on("value", (snapshot) => {
       const data = snapshot.val();
       if (data) {
@@ -908,7 +1001,6 @@
       if (pRef) pRef.textContent = item ? (item.reference || "") : "";
     }
 
-    // First-time setup modal
     const setupModal = document.getElementById("setupModal");
     let pickedGender = prefs.gender || "male";
     document.querySelectorAll(".gender-btn").forEach(btn => {
@@ -933,10 +1025,10 @@
       await setScreenMode(chosenMode);
     });
 
-    // Settings modal
     const settingsModal = document.getElementById("settingsModal");
     document.getElementById("settingsBtn").addEventListener("click", () => {
       loadVoices();
+      refreshAlertStatus();
       document.getElementById("prefGender").value = prefs.gender || "male";
       document.getElementById("prefScreenMode").value = (pipWindow && !pipWindow.closed) ? "pinned" : "home";
       document.getElementById("prefInterval").value = String(prefs.intervalMin);
@@ -962,7 +1054,6 @@
       await setScreenMode(chosenMode);
     });
 
-    // Admin Auth & CRUD
     const adminModal = document.getElementById("adminModal");
     const adminLoginView = document.getElementById("adminLoginView");
     const adminDashView = document.getElementById("adminDashView");
