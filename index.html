@@ -318,15 +318,50 @@
         notifyButton: {
           enable: true,
         },
-        serviceWorkerPath: "OneSignalSDKWorker.js",
+        serviceWorkerPath: "daily-declarations/OneSignalSDKWorker.js",
         serviceWorkerParam: { scope: "/daily-declarations/" }
       });
     });
 
-    async function promptOneSignalPermission() {
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        await OneSignal.Slidedown.promptPush();
+    async function triggerOneSignalSubscribe() {
+      return new Promise((resolve) => {
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            if (OneSignal.Notifications && OneSignal.Notifications.permission !== "granted") {
+              await OneSignal.Slidedown.promptPush();
+            } else if (OneSignal.User && OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
+          } catch (e) {
+            console.warn("OneSignal subscribe step:", e);
+          }
+          try {
+            const sub = OneSignal.User && OneSignal.User.PushSubscription;
+            const subId = sub && sub.id;
+            const optedIn = sub && sub.optedIn;
+            const box = document.getElementById("pushSubBox");
+            const statusEl = document.getElementById("alertStatusMsg");
+            if (subId || optedIn) {
+              if (box) {
+                box.value = JSON.stringify({
+                  provider: "OneSignal",
+                  subscriptionId: subId || "Pending sync with OneSignal",
+                  optedIn: Boolean(optedIn),
+                  onesignalId: (OneSignal.User && OneSignal.User.onesignalId) || null
+                }, null, 2);
+              }
+              if (statusEl) {
+                statusEl.textContent = optedIn
+                  ? "Subscribed with OneSignal! Lock-screen and notification alerts are ready."
+                  : "Permission granted. Check OneSignal Audience → Subscriptions to confirm your device.";
+              }
+            }
+          } catch (e) {
+            console.warn("Could not read OneSignal user state:", e);
+          }
+          resolve();
+        });
       });
     }
   </script>
@@ -463,7 +498,7 @@
           <button type="button" id="testAlertBtn" class="btn btn-ghost">Send Test Alert</button>
         </div>
         <div id="alertStatusMsg" class="status-msg"></div>
-        <textarea id="pushSubBox" class="sub-box" readonly placeholder="Your device push subscription endpoint will appear here once enabled for a push sender..."></textarea>
+        <textarea id="pushSubBox" class="sub-box" readonly placeholder="Your OneSignal subscription details will appear here once subscribed..."></textarea>
       </div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
         <button id="closeSettingsBtn" class="btn btn-ghost">Close</button>
@@ -805,11 +840,6 @@
     }
 
     document.getElementById("enableAlertsBtn").addEventListener("click", async () => {
-      try {
-        await promptOneSignalPermission();
-      } catch (e) {
-        console.warn("OneSignal prompt check:", e);
-      }
       if (!("Notification" in window) || !("serviceWorker" in navigator)) {
         elAlertStatusMsg.textContent = "This browser does not support mobile web notifications.";
         return;
@@ -821,19 +851,14 @@
         return;
       }
       try {
-        const permission = await Notification.requestPermission();
-        elAlertStatusMsg.textContent = `Notification permission: ${permission}`;
-        if (permission !== "granted") return;
-
-        const reg = await navigator.serviceWorker.ready;
-        if ("pushManager" in reg) {
-          const existing = await reg.pushManager.getSubscription();
-          if (existing) {
-            elPushSubBox.value = JSON.stringify(existing);
-            elAlertStatusMsg.textContent = "Alerts enabled. Subscription ready for your push sender.";
-          } else {
-            elAlertStatusMsg.textContent = "Permission granted! Connect a push sender (such as OneSignal or a Web Push server with your VAPID public key) to deliver scheduled lock-screen alerts.";
-          }
+        if (Notification.permission === "default") {
+          await Notification.requestPermission();
+        }
+        await triggerOneSignalSubscribe();
+        if (!elPushSubBox.value && Notification.permission === "granted") {
+          elAlertStatusMsg.textContent = "Permission granted on browser. Confirm OneSignalSDKWorker.js is at /daily-declarations/OneSignalSDKWorker.js and check OneSignal Audience → Subscriptions.";
+        } else if (!elPushSubBox.value) {
+          elAlertStatusMsg.textContent = `Notification permission: ${Notification.permission}`;
         }
       } catch (err) {
         elAlertStatusMsg.textContent = "Could not enable alerts: " + err.message;
