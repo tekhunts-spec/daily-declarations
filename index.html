@@ -318,7 +318,7 @@
         notifyButton: {
           enable: true,
         },
-        serviceWorkerPath: "daily-declarations/OneSignalSDKWorker.js",
+        serviceWorkerPath: "OneSignalSDKWorker.js",
         serviceWorkerParam: { scope: "/daily-declarations/" }
       });
     });
@@ -494,7 +494,7 @@
         <label>Phone Lock-Screen & Notification Alerts</label>
         <p class="sub" style="margin-bottom:8px;">Shows on your phone's lock screen when locked, stays in notifications when unlocked, and can be swiped away anytime. (On iPhone, add this app to your Home Screen first.)</p>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" id="enableAlertsBtn" class="btn btn-primary">Enable Declaration Alerts</button>
+          <button type="button" id="enableAlertsBtn" data-os-ready="true" class="btn btn-primary">Enable Declaration Alerts</button>
           <button type="button" id="testAlertBtn" class="btn btn-ghost">Send Test Alert</button>
         </div>
         <div id="alertStatusMsg" class="status-msg"></div>
