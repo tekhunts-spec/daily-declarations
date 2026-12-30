@@ -308,6 +308,28 @@
       margin-top: 8px;
     }
   </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function(OneSignal) {
+      await OneSignal.init({
+        appId: "fbf24c29-6896-47d9-a468-f0102921bff3",
+        safari_web_id: "web.onesignal.auto.2bb5f943-5f36-4c5b-98f3-fab8c5252044",
+        notifyButton: {
+          enable: true,
+        },
+        serviceWorkerPath: "OneSignalSDKWorker.js",
+        serviceWorkerParam: { scope: "/daily-declarations/" }
+      });
+    });
+
+    async function promptOneSignalPermission() {
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(async function(OneSignal) {
+        await OneSignal.Slidedown.promptPush();
+      });
+    }
+  </script>
 </head>
 <body>
   <header>
@@ -783,6 +805,11 @@
     }
 
     document.getElementById("enableAlertsBtn").addEventListener("click", async () => {
+      try {
+        await promptOneSignalPermission();
+      } catch (e) {
+        console.warn("OneSignal prompt check:", e);
+      }
       if (!("Notification" in window) || !("serviceWorker" in navigator)) {
         elAlertStatusMsg.textContent = "This browser does not support mobile web notifications.";
         return;
