@@ -504,6 +504,8 @@
     const db = firebase.database();
     const auth = firebase.auth();
 
+    const OFFLINE_CACHE_KEY = "decl_cached_items_v1";
+
     const THEME_RULES = [
       { name: "Spiritual Warfare & Strength", keys: ["armor", "devil", "satan", "flaming arrows", "stand firm", "shield", "helmet", "sword", "fight", "strength", "power", "conquer", "fear", "anxious", "anxiety", "wrestle", "darkness", "strong"] },
       { name: "Family, Marriage & Work", keys: ["wife", "husband", "marriage", "children", "father and mother", "employer", "employee", "household", "industrious", "idle", "hands", "living"] },
@@ -574,7 +576,6 @@
 
     elOrderMode.value = prefs.orderMode;
 
-    // Load & populate browser voices (Male/Female, US, UK, Asian, etc.)
     function loadVoices() {
       if (!("speechSynthesis" in window)) return;
       availableVoices = window.speechSynthesis.getVoices() || [];
@@ -828,24 +829,51 @@
       }, 1000);
     }
 
-    db.ref("declarations").on("value", (snapshot) => {
-      const data = snapshot.val();
+    function applyDeclarationsData(data, statusLabel) {
       if (data) {
         allItems = Object.entries(data).map(([id, val]) => ({
           id,
           ...val,
           _theme: detectTheme(val)
         }));
-        elSyncStatus.textContent = `Synced live • ${allItems.length} declarations`;
+        elSyncStatus.textContent = statusLabel || `Offline ready • ${allItems.length} declarations`;
       } else {
         allItems = [];
-        elSyncStatus.textContent = "Connected • Library empty";
+        elSyncStatus.textContent = statusLabel || "No declarations cached yet";
       }
       refreshFilters();
       applyFilter();
       renderAdminList();
+    }
+
+    // Load cached declarations immediately on startup so offline works right away
+    try {
+      const savedRaw = localStorage.getItem(OFFLINE_CACHE_KEY);
+      if (savedRaw) {
+        const parsed = JSON.parse(savedRaw);
+        applyDeclarationsData(parsed, "Offline mode • Using saved declarations");
+      }
+    } catch (e) {
+      console.warn("Could not read offline cache:", e);
+    }
+
+    // Sync live updates from Firebase when online, and save a fresh offline copy
+    db.ref("declarations").on("value", (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        try {
+          localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify(data));
+        } catch (e) {
+          console.warn("Could not save offline cache:", e);
+        }
+        applyDeclarationsData(data, `Synced & offline ready • ${Object.keys(data).length} declarations`);
+      } else if (!allItems.length) {
+        applyDeclarationsData(null, "Connected • Library empty");
+      }
     }, (err) => {
-      elSyncStatus.textContent = "Sync paused (check Firebase rules)";
+      elSyncStatus.textContent = allItems.length
+        ? `Offline mode • ${allItems.length} declarations available`
+        : "Offline & no saved declarations yet";
       console.error(err);
     });
 
